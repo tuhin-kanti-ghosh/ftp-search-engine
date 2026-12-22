@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ftp
+      POSTGRES_PASSWORD: ftp
+      POSTGRES_DB: ftpsearch
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ftp"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_DSN: postgres://ftp:ftp@db:5432/ftpsearch?sslmode=disable
+      HTTP_ADDR: ":8080"
+      DISCOVERY_WORKERS: 50
+      CRAWLER_WORKERS: 5
+      RATE_LIMIT_RPS: 1
+      CRAWL_INTERVAL: 24h
+      CRAWL_MAX_DEPTH: 12
+      CRAWL_MAX_FILES: 200000
+      FTP_TIMEOUT: 15s
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
